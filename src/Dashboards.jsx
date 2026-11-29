@@ -27,14 +27,15 @@ export default function Dashboards() {
     </div>
   )
   return (
-    <Sortable name="dashboards" className="grid grid-cols-4 gap-2">
+    // compact and see-through: two short rows fit the notch; an accent outline like the Global Player's buttons
+    <Sortable name="dashboards" className="grid grid-cols-6 gap-2">
       {list.map((d) => {
         const Icon = ICONS[d.icon] ?? LayoutGrid
         return (
           <button key={d.path} onClick={() => setOpen(d)}
-            className="flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl bg-card/80 p-3 transition hover:shadow-[0_0_16px_color-mix(in_srgb,var(--color-accent)_50%,transparent)] hover:ring-1 hover:ring-accent">
-            <Icon size={28} className="text-accent" />
-            <span className="truncate text-sm font-semibold">{t(d.name)}</span>
+            className="flex h-[72px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-1.5 bg-transparent shadow-[inset_0_0_0_1.5px_var(--color-accent)] transition hover:shadow-[inset_0_0_0_2.5px_var(--color-accent)]">
+            <Icon size={22} className="text-accent" />
+            <span className="w-full truncate text-center text-xs font-semibold">{t(d.name)}</span>
           </button>
         )
       })}

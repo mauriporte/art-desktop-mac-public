@@ -13,12 +13,13 @@ export default function Power() {
     setArmed(null); window.art?.power(id)
   }
   return (
-    <Sortable name="power" className="grid grid-cols-3 gap-2">
+    // one short, see-through row, an accent outline like the Global Player's buttons; armed = filled
+    <Sortable name="power" className="grid grid-cols-5 gap-2">
       {ITEMS.map(([id, Icon, label, confirm]) => (
         <button key={id} onClick={() => press(id, confirm)}
-          className={`flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-2xl p-3 transition ${armed === id ? 'bg-accent text-ink' : 'bg-card/80 hover:ring-1 hover:ring-accent'}`}>
-          <Icon size={26} className={armed === id ? '' : 'text-accent'} />
-          <span className="text-sm font-semibold">{armed === id ? t('Press again') : t(label)}</span>
+          className={`flex h-[72px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-1.5 transition ${armed === id ? 'bg-accent text-ink' : 'bg-transparent shadow-[inset_0_0_0_1.5px_var(--color-accent)] hover:shadow-[inset_0_0_0_2.5px_var(--color-accent)]'}`}>
+          <Icon size={22} className={armed === id ? '' : 'text-accent'} />
+          <span className="w-full truncate text-center text-xs font-semibold">{armed === id ? t('Press again') : t(label)}</span>
         </button>
       ))}
     </Sortable>
