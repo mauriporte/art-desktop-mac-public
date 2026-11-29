@@ -86,7 +86,7 @@ export const getLang = () => lang
 export const locale = () => (lang === 'es' ? 'es-ES' : 'en-GB')
 // Spanish: the house's own words first (house.json "es": its tile, camera and collection names), then the app's.
 // {a} in a text is the voice assistant's name
-export const t = (s) => (lang === 'es' ? house.es?.[s] ?? ES[s] ?? s : s).replace('{a}', house.jarvis?.name ?? 'the assistant').replace('{pc}', house.station?.name ?? 'The PC')
+export const t = (s, a) => (lang === 'es' ? house.es?.[s] ?? ES[s] ?? s : s).replace('{a}', a ?? house.jarvis?.name ?? 'the assistant').replace('{pc}', house.station?.name ?? 'The PC')
 export function setLang(l) { lang = l; save('lang', l); dispatchEvent(new Event('langchange')) }
 addEventListener('storage', (e) => { if (e.key === 'lang' && e.newValue) { lang = e.newValue; dispatchEvent(new Event('langchange')) } })
 

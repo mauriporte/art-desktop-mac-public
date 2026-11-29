@@ -1,11 +1,14 @@
-// Talk to the voice assistant from the notch: HA's Assist pipeline named in house.json (jarvis.pipeline), driven over
+// Talk to a voice assistant from the notch: HA's Assist pipeline in house.json (jarvis.pipeline, by id or name; more
+// assistants under "assistants": { <key>: { pipeline, name, ... } }, picked by a tab's "talk": "<key>"), driven over
 // HA's WebSocket API. Voice: 16 kHz 16-bit mono PCM chunks streamed into the pipeline's speech-to-text; text: straight
 // to the agent. The answer is spoken with house.json's TTS unless the assistant already answers on its own speaker.
 const house = require('./house.cjs')
-let conversationId = null // keeps the conversation going between turns
+const conversations = {} // per assistant: keeps the conversation going between turns
 let run = null // { ws, handler } while a voice turn is open
 
 const conf = () => require('./remote.cjs').haConf() // ha.json, with the public address when away from home
+// the assistant a card talks to: one of house.json "assistants", else the main one ("jarvis")
+const pick = (who) => (who && house().assistants?.[who]) || house().jarvis || {}
 
 // opens an authenticated HA WebSocket; resolves with { ws, send(msg) -> id }
 function connect(onMessage) {
@@ -26,16 +29,17 @@ function connect(onMessage) {
   })
 }
 
-async function pipelineId(api) {
+async function pipelineId(api, want) {
   return new Promise((resolve) => {
-    const want = api.send({ type: 'assist_pipeline/pipeline/list' })
-    api.onList = (m) => m.id === want && resolve(m.result.pipelines.find((p) => p.name === house().jarvis?.pipeline)?.id ?? m.result.preferred_pipeline)
+    const asked = api.send({ type: 'assist_pipeline/pipeline/list' })
+    // by id first: HA renames pipelines (the old «the assistant» became «Luna», 29/11)
+    api.onList = (m) => m.id === asked && resolve((m.result.pipelines.find((p) => p.id === want) ?? m.result.pipelines.find((p) => p.name === want))?.id ?? m.result.preferred_pipeline)
   })
 }
 
 // runs one the assistant turn; emit(event) gets {stage, text?, reply?, error?}; resolves when the run is open (voice: ready for audio).
 // dictate: speech-to-text only (Whisper writes out what the user said; no agent turn), e.g. for replying to a Claude session
-async function start(emit, text, dictate = false) {
+async function start(emit, text, dictate = false, who) {
   if (run) stop()
   let api
   const opened = new Promise((resolve, reject) => {
@@ -48,7 +52,7 @@ async function start(emit, text, dictate = false) {
       if (ev.type === 'stt-end') emit({ stage: 'heard', text: ev.data?.stt_output?.text ?? '' })
       if (ev.type === 'intent-end') {
         const out = ev.data?.intent_output
-        conversationId = out?.conversation_id ?? conversationId
+        conversations[who ?? ''] = out?.conversation_id ?? conversations[who ?? '']
         emit({ stage: 'reply', reply: out?.response?.speech?.plain?.speech ?? '' })
       }
       if (ev.type === 'error') emit({ stage: 'error', error: ev.data?.message })
@@ -56,8 +60,8 @@ async function start(emit, text, dictate = false) {
     }).then(async (a) => {
       api = a
       run = { ws: a.ws, handler: null }
-      const pipeline = await pipelineId(a)
-      a.send({ type: 'assist_pipeline/run', pipeline, conversation_id: conversationId,
+      const pipeline = await pipelineId(a, pick(who).pipeline)
+      a.send({ type: 'assist_pipeline/run', pipeline, conversation_id: conversations[who ?? ''] ?? null,
         ...(text != null ? { start_stage: 'intent', end_stage: 'intent', input: { text } }
           : { start_stage: 'stt', end_stage: dictate ? 'stt' : 'intent', input: { sample_rate: 16000 } }) })
     }, reject)
@@ -78,9 +82,9 @@ function stop() {
 }
 
 // Piper's spoken answer as a URL the page can play (none when the Google Mini answers instead)
-async function speech(message, language) {
+async function speech(message, language, who) {
   const c = conf(), h = { Authorization: `Bearer ${c.token}`, 'Content-Type': 'application/json' }
-  const j = house().jarvis || {}
+  const j = pick(who)
   // the assistant already answers on a speaker of its own (house.json jarvis.speakerSwitch on): don't speak twice
   const spk = j.speakerSwitch && await fetch(`${c.url}/api/states/${j.speakerSwitch}`, { headers: h }).then((r) => r.json()).catch(() => null)
   if (spk?.state === 'on') return null
@@ -90,4 +94,4 @@ async function speech(message, language) {
   return url || (p && c.url + p)
 }
 
-module.exports = { start, audio, stop, speech }
+module.exports = { start, audio, stop, speech, pick }

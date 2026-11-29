@@ -107,7 +107,7 @@ export default function HaTiles({ tab }) {
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-y-auto">
-      {house.tiles?.[tab]?.talk && <JarvisTalk />}
+      {house.tiles?.[tab]?.talk && <JarvisTalk key={tab} who={typeof house.tiles[tab].talk === 'string' ? house.tiles[tab].talk : undefined} />}
       {error && <p className="text-sm text-muted">Home Assistant: {error}</p>}
       {sections.map((sec) => (
         <div key={sec.section} className="flex shrink-0 flex-col gap-2">

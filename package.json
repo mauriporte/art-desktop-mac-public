@@ -1,6 +1,6 @@
 {
   "name": "art-desktop-windows",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A.R.T. Companion for Windows: notch, glass HA dashboard, dock helpers",
   "main": "electron/main.cjs",

@@ -18,6 +18,7 @@
     "addScript": "vnc_add", "removeScript": "vnc_remove"
   },
   "jarvis": { "name": "Assistant", "pipeline": "Home Assistant", "languageSelect": "", "speakerSwitch": "", "tts": "tts.piper" },
+  "assistants": { "helper": { "pipeline": "01abc...", "name": "Helper", "tts": "tts.piper" } },
   "tiles": {
     "Lights": { "label": "Lights", "sections": [
       { "section": "Rooms", "cols": 3, "tiles": [ { "entity": "light.living_room", "name": "Living room" }, { "entity": "light.bedroom", "name": "Bedroom" } ] } ] },
@@ -27,7 +28,8 @@
         { "entity": "switch.living_room_lamp", "name": "Lamp" },
         { "entity": "sensor.outdoor_temperature", "name": "Outside" },
         { "entity": "button.doorbell_snapshot", "name": "Snapshot", "icon": "restart", "confirm": true } ] } ] },
-    "Assistant": { "label": "Assistant", "talk": true, "sections": [] }
+    "Assistant": { "label": "Assistant", "talk": true, "sections": [] },
+    "Helper": { "label": "Helper", "talk": "helper", "sections": [] }
   },
   "torrents": { "download": "sensor.qbittorrent_download_speed", "upload": "sensor.qbittorrent_upload_speed",
     "active": "sensor.qbittorrent_active_torrents", "altSpeed": "switch.qbittorrent_alternative_speed" },
@@ -37,6 +39,6 @@
     { "name": "Map", "path": "map", "icon": "map" }
   ],
   "ideas": { "vault": "C:/Users/me/Obsidian", "folder": "Ideas" },
-  "tabIcons": { "Lights": "lights", "Home": "cctv", "Assistant": "bot" },
+  "tabIcons": { "Lights": "lights", "Home": "cctv", "Assistant": "bot", "Helper": "bot" },
   "es": { "Living room": "Salón", "Bedroom": "Dormitorio", "Front door": "Puerta", "Lamp": "Lámpara", "Outside": "Fuera" }
 }

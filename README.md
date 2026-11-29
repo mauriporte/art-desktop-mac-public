@@ -61,7 +61,8 @@ and scroll with the arrows or the mouse wheel. Pin it to keep it open; the gear 
 **Header tools**: a **screen grabber** (drag an area, click a window or take the whole screen; annotate with arrow,
 box, text, blur and highlight; copy, save or pin it on top), **Circle to Ask** (draw round anything on screen and
 ask about it: a local Ollama vision model, Claude through the Claude Code CLI, or Gemini through Home Assistant),
-a tray button, and a mic for your Home Assistant voice assistant.
+a tray button, and a mic for your Home Assistant voice assistant. More than one assistant: add them under house.json
+"assistants" and give each its own tab ("talk": "<key>"); pipelines are matched by id, then by name.
 
 **Dock** (one per screen, any edge). Your taskbar's pinned apps plus its own pins ("Keep in dock"), running apps, stacks
 of recent files (Downloads, Documents, Pictures, network drives, any folder; each shows as a grid or a list), the Recycle Bin, Search, All desktops (Windows' Task View), an administrator terminal and the taskbar switch (those last four drag like the apps).

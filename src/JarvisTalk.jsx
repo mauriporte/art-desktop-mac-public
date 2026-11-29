@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Mic, Send } from 'lucide-react'
 import { load as loadPref, save } from './slider.js'
-import { t } from './i18n.js'
+import { t as tr } from './i18n.js'
+import { house } from './house.js'
 import { startMic } from './mic.js'
 
 const J = () => window.art?.jarvis
 
 // Talk to the assistant: the mic streams 16 kHz mono PCM into HA's assistant pipeline (HA notices the end of speech; a second
 // click also ends it), or type a message. Shows what the assistant heard and its answer, and plays the spoken answer.
-export default function JarvisTalk() {
+// who: one of house.json "assistants" (a tab's "talk": "<key>"); none = the main one ("jarvis")
+export default function JarvisTalk({ who }) {
+  const t = (s) => tr(s, (who && house.assistants?.[who]?.name) || undefined)
   const [listening, setListening] = useState(false)
   const [status, setStatus] = useState('')
   const [log, setLog] = useState([]) // [{who: 'me'|'jarvis', text}]
@@ -38,7 +41,7 @@ export default function JarvisTalk() {
       if (ev.stage === 'heard') { stopMic(); J().stop(); add('me', ev.text); setStatus(ev.text ? t('Thinking…') : t("I didn't hear you")) }
       if (ev.stage === 'reply') {
         add('jarvis', ev.reply); setStatus('')
-        const r = await J().speech(ev.reply)
+        const r = await J().speech(ev.reply, who)
         if (r.value && audioEl.current) { audioEl.current.src = r.value; audioEl.current.play().catch(() => {}) }
       }
       if (ev.stage === 'error') { stopMic(); setStatus(ev.error || 'Error') }
@@ -53,7 +56,7 @@ export default function JarvisTalk() {
   async function talk() {
     if (mic.current) { stopMic(); J()?.stop(); return }
     setStatus(t('Connecting…'))
-    const r = await J()?.start()
+    const r = await J()?.start(undefined, false, who)
     if (!r?.ok) return setStatus(r?.error || t('{a} unavailable'))
     try {
       mic.current = await startMic((chunk) => J().audio(chunk), setLevel)
@@ -68,7 +71,7 @@ export default function JarvisTalk() {
     const text = e.target.text.value.trim()
     if (!text) return
     e.target.reset(); add('me', text); setStatus(t('Thinking…'))
-    const r = await J()?.start(text)
+    const r = await J()?.start(text, false, who)
     if (!r?.ok) setStatus(r?.error || t('{a} unavailable'))
   }
 

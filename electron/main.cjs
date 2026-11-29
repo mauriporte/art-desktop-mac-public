@@ -267,16 +267,17 @@ function radios(args = []) {
 const wrap = (fn) => async (_e, ...a) => { try { return { ok: true, value: await fn(...a) } } catch (err) { return { error: err.message } } }
 const dev = (name) => remote.devices().find((d) => d.name === name)
 // Talk to the assistant (jarvis.cjs): a turn per press of the mic (or per typed message); events go back to that page
-ipcMain.handle('jarvis:start', async (e, text, dictate) => {
-  try { return { ok: await jarvis.start((ev) => !e.sender.isDestroyed() && e.sender.send('jarvis:event', ev), text, !!dictate) } }
+ipcMain.handle('jarvis:start', async (e, text, dictate, who) => {
+  try { return { ok: await jarvis.start((ev) => !e.sender.isDestroyed() && e.sender.send('jarvis:event', ev), text, !!dictate, who) } }
   catch (err) { return { error: err.message } }
 })
 ipcMain.on('jarvis:audio', (_e, chunk) => jarvis.audio(chunk))
 ipcMain.on('jarvis:stop', () => jarvis.stop())
-ipcMain.handle('jarvis:speech', wrap(async (message) => {
-  const sel = house().jarvis?.languageSelect
-  const lang = sel ? (await remote.haStates([sel]))[sel]?.state : ''
-  return jarvis.speech(message, lang === 'Español' ? 'es_ES' : 'en_US')
+ipcMain.handle('jarvis:speech', wrap(async (message, who, uiLang) => {
+  // the assistant's own language switch, else the page's language
+  const sel = jarvis.pick(who).languageSelect
+  const lang = sel ? (await remote.haStates([sel]))[sel]?.state : uiLang === 'es' ? 'Español' : ''
+  return jarvis.speech(message, lang === 'Español' ? 'es_ES' : 'en_US', who)
 }))
 
 // weather (Open-Meteo, no account): looked up here, not in the page (its network stack failed to reach it, 29/10)
@@ -946,11 +947,11 @@ setInterval(() => {
 // an imported navigation tile: that HA page in the browser (paths inside HA only)
 ipcMain.on('overlay:openHa', (_e, p) => { const url = remote.haUrl(); if (url && /^\/[\w\-/?=&.]*$/.test(String(p))) shell.openExternal(url + p) })
 // the voice assistant tile: the overlay closes and the notch on that screen opens its talk card
-ipcMain.on('overlay:talk', () => {
+ipcMain.on('overlay:talk', (_e, who) => {
   if (overlayWin && !overlayWin.isDestroyed()) overlayWin.close()
   const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
   const w = wins.find((x) => x.kind === 'notch' && x.display.id === d.id)
-  if (w) { place(w, true); w.win.webContents.send('notch:opened'); w.win.webContents.send('notch:talk') }
+  if (w) { place(w, true); w.win.webContents.send('notch:opened'); w.win.webContents.send('notch:talk', who) }
 })
 ipcMain.handle('overlay:tiles', () => masterRead.then(overlayConf))
 ipcMain.handle('overlay:save', (_e, list) => {

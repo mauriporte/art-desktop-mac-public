@@ -246,7 +246,8 @@ export default function Notch() {
   const [tip, setTip] = useState(null) // { text, x, y } of the hovered tab
   const talkTab = Object.keys(house.tiles ?? {}).find((k) => house.tiles[k].talk)
   // the dashboard overlay's assistant tile opens the talk card here
-  useEffect(() => { window.art?.overlay?.onTalk(() => { holdOpen(); if (talkTab) { setTab(talkTab); save('tab', talkTab) } }) }, [])
+  // (a dashboard tile with "assist": "<key>" opens that assistant's tab)
+  useEffect(() => { window.art?.overlay?.onTalk((who) => { holdOpen(); const k = (typeof who === 'string' && Object.keys(house.tiles ?? {}).find((x) => house.tiles[x].talk === who)) || talkTab; if (k) { setTab(k); save('tab', k) } }) }, [])
   const [edges, setEdges] = useState({ l: false, r: false })
   const strip = () => tabRow.current?.firstChild
   const readEdges = () => { const el = strip(); if (!el) return; const l = el.scrollLeft > 1, r = el.scrollLeft + el.clientWidth < el.scrollWidth - 1; if (l !== edges.l || r !== edges.r) setEdges({ l, r }) }
