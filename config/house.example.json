@@ -40,5 +40,6 @@
   ],
   "ideas": { "vault": "C:/Users/me/Obsidian", "folder": "Ideas" },
   "tabIcons": { "Lights": "lights", "Home": "cctv", "Assistant": "bot", "Helper": "bot" },
-  "es": { "Living room": "Salón", "Bedroom": "Dormitorio", "Front door": "Puerta", "Lamp": "Lámpara", "Outside": "Fuera" }
+  "es": { "Living room": "Salón", "Bedroom": "Dormitorio", "Front door": "Puerta", "Lamp": "Lámpara", "Outside": "Fuera" },
+  "launch": {"Flux": {"exe": "/Users/you/.config/art-desktop/saver.sh", "args": ["Drift", "/System/Library/Screen Savers/Drift.saver"]}, "Flux Music": {"exe": "/Users/you/.config/art-desktop/saver.sh", "args": ["Flux Music", "/Users/you/Library/Screen Savers/FluxMusic.saver"]}}
 }

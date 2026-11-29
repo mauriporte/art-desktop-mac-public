@@ -103,11 +103,14 @@ export default function HaTiles({ tab }) {
   const ids = sections.flatMap((s) => s.tiles.flatMap((t) => [t.entity, t.capture].filter(Boolean)))
   const refresh = () => ha('states', ids).then((r) => { if (r.error) setError(r.error); else { setStates(r.value); setError('') } })
   useEffect(() => { refresh(); const id = setInterval(refresh, 3000); return () => clearInterval(id) }, [tab])
+  // a dashboard tile's assistant borrowing this talk card (Notch.jsx)
+  const [talkAs, setTalkAs] = useState(window.talkAs)
+  useEffect(() => { const f = () => setTalkAs(window.talkAs); addEventListener('talk-as', f); return () => removeEventListener('talk-as', f) }, [])
   const flash = (m) => { setMsg(m); clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(''), 4000) }
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-y-auto">
-      {house.tiles?.[tab]?.talk && <JarvisTalk key={tab} who={typeof house.tiles[tab].talk === 'string' ? house.tiles[tab].talk : undefined} />}
+      {house.tiles?.[tab]?.talk && <JarvisTalk key={`${tab}:${talkAs ?? ''}`} who={talkAs ?? (typeof house.tiles[tab].talk === 'string' ? house.tiles[tab].talk : undefined)} />}
       {error && <p className="text-sm text-muted">Home Assistant: {error}</p>}
       {sections.map((sec) => (
         <div key={sec.section} className="flex shrink-0 flex-col gap-2">

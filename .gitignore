@@ -19,3 +19,5 @@ private/*
 !private/publish.py
 !private/INSTALL-MAC.md
 !private/config/
+src-tauri/target/
+src-tauri/**/target/

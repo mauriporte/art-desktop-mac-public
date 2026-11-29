@@ -17,6 +17,7 @@ export default function JarvisTalk({ who }) {
   const [log, setLog] = useState([]) // [{who: 'me'|'jarvis', text}]
   const mic = useRef(null)
   const audioEl = useRef(null)
+  const textBox = useRef(null)
   // input: which microphone, how much boost (quiet webcam mics), and a live level so the user can see it hears him
   const [inputs, setInputs] = useState([])
   const [deviceId, setDeviceId] = useState(loadPref('micId', ''))
@@ -49,8 +50,9 @@ export default function JarvisTalk({ who }) {
     })
     // the header's mic button (any tab) asks this card to listen
     const listen = () => !mic.current && talk()
-    addEventListener('jarvis-listen', listen)
-    return () => { off?.(); removeEventListener('jarvis-listen', listen); stopMic() }
+    const typing = () => textBox.current?.focus() // a dashboard "Chat con …" tile
+    addEventListener('jarvis-listen', listen); addEventListener('jarvis-type', typing)
+    return () => { off?.(); removeEventListener('jarvis-listen', listen); removeEventListener('jarvis-type', typing); stopMic() }
   }, [])
 
   async function talk() {
@@ -83,7 +85,7 @@ export default function JarvisTalk({ who }) {
           <Mic size={22} />
         </button>
         <form onSubmit={type} className="flex flex-1 items-center gap-2">
-          <input name="text" placeholder={t('Write to {a}…')} className="min-w-0 flex-1 rounded-full bg-ink/80 px-4 py-2 text-sm outline-none ring-1 ring-white/10 focus:ring-accent" />
+          <input ref={textBox} name="text" placeholder={t('Write to {a}…')} className="min-w-0 flex-1 rounded-full bg-ink/80 px-4 py-2 text-sm outline-none ring-1 ring-white/10 focus:ring-accent" />
           <button className="rounded-full p-2 text-muted hover:text-accent"><Send size={18} /></button>
         </form>
       </div>

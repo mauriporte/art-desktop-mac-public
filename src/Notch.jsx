@@ -247,7 +247,19 @@ export default function Notch() {
   const talkTab = Object.keys(house.tiles ?? {}).find((k) => house.tiles[k].talk)
   // the dashboard overlay's assistant tile opens the talk card here
   // (a dashboard tile with "assist": "<key>" opens that assistant's tab)
-  useEffect(() => { window.art?.overlay?.onTalk((who) => { holdOpen(); const k = (typeof who === 'string' && Object.keys(house.tiles ?? {}).find((x) => house.tiles[x].talk === who)) || talkTab; if (k) { setTab(k); save('tab', k) } }) }, [])
+  // an assistant with no tab of its own (Claude, Gemini) borrows the main talk tab until the notch next opens; mode
+  // "voice" starts the mic, "chat" puts the cursor in the text box
+  useEffect(() => {
+    const as = (who) => { window.talkAs = who; dispatchEvent(new Event('talk-as')) }
+    window.art?.onOpened?.(() => as(undefined))
+    window.art?.overlay?.onTalk((who, mode) => {
+      holdOpen()
+      const own = typeof who === 'string' && Object.keys(house.tiles ?? {}).find((x) => house.tiles[x].talk === who), k = own || talkTab
+      if (!k) return
+      as(own ? undefined : who); setTab(k); save('tab', k)
+      if (mode) setTimeout(() => dispatchEvent(new Event(mode === 'voice' ? 'jarvis-listen' : 'jarvis-type')), 400)
+    })
+  }, [])
   const [edges, setEdges] = useState({ l: false, r: false })
   const strip = () => tabRow.current?.firstChild
   const readEdges = () => { const el = strip(); if (!el) return; const l = el.scrollLeft > 1, r = el.scrollLeft + el.clientWidth < el.scrollWidth - 1; if (l !== edges.l || r !== edges.r) setEdges({ l, r }) }

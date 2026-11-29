@@ -947,11 +947,11 @@ setInterval(() => {
 // an imported navigation tile: that HA page in the browser (paths inside HA only)
 ipcMain.on('overlay:openHa', (_e, p) => { const url = remote.haUrl(); if (url && /^\/[\w\-/?=&.]*$/.test(String(p))) shell.openExternal(url + p) })
 // the voice assistant tile: the overlay closes and the notch on that screen opens its talk card
-ipcMain.on('overlay:talk', (_e, who) => {
+ipcMain.on('overlay:talk', (_e, who, mode) => {
   if (overlayWin && !overlayWin.isDestroyed()) overlayWin.close()
   const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
   const w = wins.find((x) => x.kind === 'notch' && x.display.id === d.id)
-  if (w) { place(w, true); w.win.webContents.send('notch:opened'); w.win.webContents.send('notch:talk', who) }
+  if (w) { place(w, true); w.win.webContents.send('notch:opened'); w.win.webContents.send('notch:talk', who, mode) }
 })
 ipcMain.handle('overlay:tiles', () => masterRead.then(overlayConf))
 ipcMain.handle('overlay:save', (_e, list) => {
@@ -1000,6 +1000,15 @@ ipcMain.on('overlay:openUrl', async (_e, url) => {
 ipcMain.on('overlay:openApp', (_e, name) => {
   if (MAC) return typeof name === 'string' && name && execFile('open', ['-a', name], () => {}) // an app by its name, e.g. "Mail"
   const a = dockApps().find((x) => x.name === name); if (a) openApp(a.lnk)
+})
+// a "launch" tile (shared on every device, e.g. "Flux"): only the name travels; what it runs is this device's own
+// house.json "launch": { "<name>": { exe, args } } (on the Mac e.g. /usr/bin/open -a Flux), so the shared master can't
+// start arbitrary programs
+ipcMain.on('overlay:launch', (_e, name) => {
+  const l = Object.hasOwn(house().launch ?? {}, name) && house().launch[name]
+  if (!l?.exe) return
+  try { require('child_process').spawn(l.exe, Array.isArray(l.args) ? l.args.map(String) : [], { detached: true, stdio: 'ignore' }).unref() } catch (e) { console.error('[art] launch', name, e.message) }
+  if (overlayWin && !overlayWin.isDestroyed() && !overlayConf().pinned) overlayWin.close()
 })
 app.whenReady().then(() => globalShortcut.register('Control+Alt+H', toggleOverlay))
 app.on('will-quit', () => globalShortcut.unregisterAll())

@@ -27,7 +27,7 @@ const SIZES = [[1, 1], [2, 1], [1, 2], [2, 2], [3, 2], [4, 2]]
 // the voice assistant's talk card), nav (an HA path, opened in the browser), camera (a live picture)
 function Tile({ tile, s, edit, remove, flash, open, resize, projects, loaded, cell = CELL, row = cell }) {
   const domain = tile.entity?.split('.')[0], Icon = ICON[domain] ?? CircleDot, on = isOn(s)
-  const link = tile.nav || tile.url || tile.app || tile.action || tile.assist || tile.relay || tile.projects // opens or does something (it may still show its entity's value)
+  const link = tile.nav || tile.url || tile.app || tile.launch || tile.action || tile.assist || tile.relay || tile.projects // opens or does something (it may still show its entity's value)
   // before the first read nothing is "unavailable" yet: the tile just waits
   const pcOff = useStationOff() && stationOnly(tile) // a the PC-only tile while the PC is off
   const missing = pcOff || (tile.entity ? (s ? s.state === 'unavailable' : loaded) : !link)
@@ -61,8 +61,9 @@ function Tile({ tile, s, edit, remove, flash, open, resize, projects, loaded, ce
     if (edit) return open()
     if (pcOff) return flash(t(OFF_TEXT))
     const go = () => tile.url ? window.art?.overlay.openUrl(tile.url) : tile.app ? window.art?.overlay.openApp(tile.app) : tile.nav && window.art?.overlay.openHa(tile.nav)
-    if (tile.assist) return window.art?.overlay.talk(typeof tile.assist === 'string' ? tile.assist : undefined)
+    if (tile.assist) return window.art?.overlay.talk(typeof tile.assist === 'string' ? tile.assist : undefined, tile.mode) // mode: chat | voice
     if (tile.projects) return projects()
+    if (tile.launch) return window.art?.overlay.launch(tile.launch) // a program named in this device's house.json "launch"
     // a request to another Claude session (e.g. "make a new Home Info"), sent as the user's own words, then whatever it opens
     if (tile.relay) {
       if (tile.confirm && !armed) { setArmed(true); setTimeout(() => setArmed(false), 5000); return flash(t(tile.confirm)) }
@@ -569,28 +570,16 @@ export default function Overlay() {
   const [editing, setEditing] = useState(null) // the tile being edited
   const [servers, setServers] = useState([])
   const [pinned, setPinned] = useState(false)
-  // everything fits on one screen: the cells shrink while the layout runs off the bottom, and grow back (up to
-  // CELL) when a whole row of room opens up
-  const [cell, setCell] = useState(CELL)
-  const body = useRef()
-  // the grid's rows take whatever height makes the grid end where the side column ends; the columns keep their width
-  const side = useRef()
-  const [row, setRow] = useState(null)
+  // the grid fills the whole screen: columns and rows share the room equally; the cell size
+  // is measured only for the resize handle's snapping
+  const [cell, setCell] = useState(CELL), [row, setRow] = useState(CELL)
+  const body = useRef(), side = useRef()
   useLayoutEffect(() => {
-    const grid = body.current?.querySelector('.grid'), col = side.current
-    if (!grid || !col) return
-    const rows = getComputedStyle(grid).gridTemplateRows.split(' ').filter(Boolean).length
-    const kids = [...col.children], top = grid.getBoundingClientRect().top
-    // the side column's own height (it stretches to the row, so its parts are added up)
-    const end = kids.reduce((h, k) => h + k.getBoundingClientRect().height, 0) + 8 * (kids.length - 1) + 4 + col.getBoundingClientRect().top
-    const want = rows ? Math.max(40, Math.floor((end - top - (rows - 1) * GAP) / rows)) : null
-    if (want && Math.abs(want - (row ?? cell)) > 1) setRow(want)
-  })
-  useLayoutEffect(() => {
-    const b = body.current?.getBoundingClientRect().bottom
-    if (!b) return
-    if (b > innerHeight - 24 && cell > 64) setCell((c) => c - 6)
-    else if (b < innerHeight - 24 - (cell + GAP) && cell < CELL) setCell((c) => Math.min(CELL, c + 6))
+    const grid = body.current?.querySelector('.grid')
+    if (!grid) return
+    const cs = getComputedStyle(grid), w = parseFloat(cs.gridTemplateColumns), h = parseFloat(cs.gridTemplateRows)
+    if (w && Math.abs(w - cell) > 1) setCell(w)
+    if (h && Math.abs(h - row) > 1) setRow(h)
   })
   const [locked, setLocked] = useState(false)
   const [server, setServer] = useState(null) // the server whose apps are showing
@@ -624,19 +613,19 @@ export default function Overlay() {
   return (
     <div className="fixed inset-0 select-none text-white" style={{ background: `rgba(5,5,5,${glass * 0.006})`, '--glass': glass / 100, textShadow: '0 1px 3px rgba(0,0,0,.6)' }}
       onClick={(e) => { if (e.target === e.currentTarget && !edit) close() }}>
-      <div className="mx-auto flex h-full w-fit flex-col gap-5 px-10 py-8" onClick={(e) => { if (e.target === e.currentTarget && !edit) close() }}>
+      <div className="flex h-full w-full flex-col p-[14px]" onClick={(e) => { if (e.target === e.currentTarget && !edit) close() }}>
         {!tiles.length && !edit && <p className="text-muted">{t('No tiles yet: press Edit, then + to add your lights, switches and scenes.')}</p>}
         {/* the tile grid (square cells; big tiles span several and the rest fill the gaps; drag any tile to move it),
             with the servers in a column beside it */}
-        <div ref={body} className="flex items-stretch justify-center gap-5">
-        <div className="flex flex-col gap-3">
+        <div ref={body} className="flex min-h-0 flex-1 items-stretch gap-[14px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
         {/* no title; this row only holds the flash message, level with the controls in the side column */}
         <div className="flex h-9 items-center gap-3">
           <span className="text-sm text-accent">{msg}</span>
         </div>
-        <Sortable name="overlay" locked={locked} className="grid content-start transition-opacity" style={{ opacity: fade, gridTemplateColumns: `repeat(${COLS}, ${cell}px)`, gridAutoRows: `${row ?? cell}px`, gridAutoFlow: 'dense', gap: GAP }}>
+        <Sortable name="overlay" locked={locked} className="grid min-h-0 flex-1 transition-opacity" style={{ opacity: fade, gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`, gridAutoRows: 'minmax(0, 1fr)', gridAutoFlow: 'dense', gap: GAP }}>
           {tiles.map((x) => x.calendar ? <CalendarTile key={x.id} span={[x.w ?? 4, x.h ?? 2]} edit={edit} open={() => setEditing(x)} remove={() => change(tiles.filter((y) => y !== x))} />
-            : <Tile key={x.id ?? x.entity} span={[x.w ?? 1, x.h ?? 1]} tile={x} s={states[x.entity]} loaded={statesLoaded} edit={edit} flash={flash} cell={cell} row={row ?? cell}
+            : <Tile key={x.id ?? x.entity} span={[x.w ?? 1, x.h ?? 1]} tile={x} s={states[x.entity]} loaded={statesLoaded} edit={edit} flash={flash} cell={cell} row={row}
             open={() => setEditing(x)} remove={() => change(tiles.filter((y) => y !== x))} projects={() => setProjectsOpen(true)}
             resize={(w, h, keep) => { const list = tiles.map((y) => (y === x ? { ...y, w, h } : y)); keep ? change(list) : setTiles(list) }} />)}
           {edit && <button key="+" onClick={() => setPicking(true)} title={t('Add a tile')}
