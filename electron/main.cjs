@@ -312,6 +312,25 @@ ipcMain.handle('ha:musicRefresh', wrap(() => remote.haMusic() && remote.haCall('
 ipcMain.handle('ha:nowPlaying', wrap((here) => remote.haNowPlaying(here)))
 ipcMain.handle('ha:devicesNow', wrap(() => remote.jrNow()))
 ipcMain.handle('ha:deviceKey', wrap((host, key) => remote.jrMedia(host, key)))
+// the dashboard's Global Player: this PC first, then every paired
+// Joint Remote device in the Remote page's order, each asked {"type":"now"} in parallel (3 s); one that doesn't answer is
+// a greyed "offline" row. Commands go the same way, only the Global Player's own ones
+ipcMain.handle('ha:gpNow', wrap(async () => {
+  const peers = remote.jrStore().peers
+  const list = remote.devices().filter((d) => d.host && peers[d.host])
+  const self = receiver.local({ type: 'now' }).then(([c, v]) => ({ name: require('os').hostname(), host: '', online: c === 200, ...v }))
+  return Promise.all([self, ...list.map((d) => remote.jrSend(d.host, { type: 'now' }, 3000)
+    .then((v) => ({ name: d.name, host: d.host, online: true, ...v }), () => ({ name: d.name, host: d.host, online: false })))])
+}))
+const GP_OK = { key: ['play_pause', 'play', 'pause', 'stop', 'next', 'previous'], vis: ['next', 'prev', 'lock on', 'lock off', 'follow on', 'follow off'], launch: ['flux_music', 'projectm'] }
+ipcMain.handle('ha:gpCmd', wrap(async (host, cmd) => {
+  const field = { key: 'key', vis: 'vis', launch: 'app' }[cmd?.type]
+  if (!field || !GP_OK[cmd.type].includes(cmd[field])) throw new Error('Not allowed')
+  const c = { type: cmd.type, [field]: cmd[field] }
+  if (!host) { const [code, v] = await receiver.local(c); if (code !== 200) throw new Error(v?.error ?? `error ${code}`); return v }
+  if (!remote.jrStore().peers[host]) throw new Error('not paired')
+  return remote.jrSend(host, c, 4000)
+}))
 ipcMain.handle('ha:local', () => winCmd('media'))
 ipcMain.handle('ha:localArt', () => winCmd('mediaart'))
 ipcMain.handle('ha:localCtl', (_e, what) => ['play', 'next', 'prev'].includes(what) && winCmd(`mediactl ${what}`))
@@ -1040,7 +1059,7 @@ app.whenReady().then(() => {
   if (!MAC) taskbar(hideTaskbar() ? 'Hide' : 'Show') // Show also clears a see-through taskbar left by a killed app
 })
 // ---- screensaver on a Mac: the Windows bouncing M (screensaver/preview.cjs --span, as ArtM.scr runs it)
-// after house.json "screensaver": { "idleMinutes": 10 } of no input (0 = off). Not while a video or call keeps the
+// after house.json "screensaver": { "idleMinutes": 10 } of no input (0 = off); "exe"/"args" run another saver instead. Not while a video or call keeps the
 // display awake (macOS's own rule: a PreventUserIdleDisplaySleep assertion), nor with the lid shut.
 let saver = null
 const saverBlocked = () => new Promise((res) => execFile('/bin/sh', ['-c',
@@ -1050,7 +1069,11 @@ if (MAC) setInterval(async () => {
   const min = Number(house().screensaver?.idleMinutes ?? 10)
   if (saver || !app.isReady() || !(min > 0) || powerMonitor.getSystemIdleTime() < min * 60) return
   if (powerMonitor.getSystemIdleState(1) === 'locked' || await saverBlocked()) return
-  saver = require('child_process').spawn(process.execPath, [path.join(__dirname, '..', 'screensaver', 'preview.cjs'), '--span', '--accent=' + accent().accent], { stdio: 'ignore' })
+  // another saver program instead (house.json screensaver.exe/args, e.g. projectM's "/s": full screen, exits on input)
+  const own = house().screensaver?.exe
+  saver = own ? require('child_process').spawn(own, Array.isArray(house().screensaver.args) ? house().screensaver.args.map(String) : [], { stdio: 'ignore' })
+    : require('child_process').spawn(process.execPath, [path.join(__dirname, '..', 'screensaver', 'preview.cjs'), '--span', '--accent=' + accent().accent], { stdio: 'ignore' })
+  saver.on('error', () => { saver = null })
   saver.on('exit', () => { saver = null })
 }, 15000)
 app.on('window-all-closed', () => app.quit())

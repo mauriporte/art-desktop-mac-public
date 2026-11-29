@@ -36,7 +36,8 @@ async function mediaArt() {
 
 async function mediaCtl(what) {
   const m = await media()
-  const verb = { play: 'playpause', next: 'nextTrack', prev: 'previousTrack' }[what]
+  // play = toggle (the old play_pause); resume / pause / stop for the Global Player. Spotify has no stop: it pauses
+  const verb = { play: 'playpause', next: 'nextTrack', prev: 'previousTrack', resume: 'play', pause: 'pause', stop: m?.app === 'Spotify' ? 'pause' : 'stop' }[what]
   if (!m?.app || !verb) return null
   return (await jxa(`Application(${JSON.stringify(m.app)}).${verb}(); 'ok'`)) === 'ok' ? { ok: true } : null
 }

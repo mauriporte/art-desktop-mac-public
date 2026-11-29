@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Droplet, MousePointerClick, MousePointerBan, Pin, PinOff, LockKeyhole, LockKeyholeOpen, CalendarDays, ChevronRight, Lightbulb, ToggleLeft, Fan, Sparkles, ScrollText, CircleDot, Gauge, Activity, Blinds, Lock, Thermometer, Pencil, Check, X, Plus, Search, MoveDiagonal2 } from 'lucide-react'
+import { Droplet, MousePointerClick, MousePointerBan, Pin, PinOff, LockKeyhole, LockKeyholeOpen, CalendarDays, ChevronRight, Lightbulb, ToggleLeft, Fan, Sparkles, ScrollText, CircleDot, Gauge, Activity, Blinds, Lock, Thermometer, Pencil, Check, X, Plus, Search, MoveDiagonal2, Link2, ChevronDown, SkipBack, SkipForward, Play, Pause } from 'lucide-react'
 import Sortable from './Sortable.jsx'
 import Screens from './Screens.jsx'
 import { house } from './house.js'
@@ -168,8 +168,8 @@ function AccentPicker({ flash }) {
     <div className="flex flex-wrap items-center gap-1.5">
       <input type="color" value={pick ?? a.accent} onChange={(e) => setPick(e.target.value)} title={t('Accent')}
         className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0" />
-      <button className={btn} onClick={() => set('all')}>{t('All devices')}</button>
-      <button className={btn} onClick={() => set('device')}>{t('This device only')}</button>
+      <button className={btn} onClick={() => set('all')}>{t('All')}</button>
+      <button className={btn} onClick={() => set('device')}>{t('This device')}</button>
       <button className={btn} onClick={() => set('follow')} style={a.local ? undefined : { opacity: .5 }}>{t('Follow shared')}</button>
     </div>
   )
@@ -519,6 +519,68 @@ function ServerPanel({ server, close, flash }) {
 }
 
 // a server's tile, under the dashboard's tiles: name and how many of its apps are running
+// the Global Player: every device that can play, the same block as the phones' and tablet's widget (JLT
+// f080005): "Device - App" and the real play/pause, the title, then Seguir, Flux Music, projectM, Vis <<, Vis >>, the padlock
+// and the arrow that opens ⏮ ▶/❚❚ ⏭; buttons see-through with an accent outline (on: thicker outline, accent text)
+const FLUX_ARCS = [['#7A5CFF', 'M62.8,55.8 Q74.0,55.0 81.0,67.0'], ['#C46BD8', 'M59.0,61.5 Q67.4,68.8 63.9,82.3'], ['#F0708A', 'M52.2,62.8 Q53.0,74.0 41.0,81.0'],
+  ['#F7A86A', 'M46.5,59.0 Q39.2,67.4 25.7,63.9'], ['#E9E28A', 'M45.2,52.2 Q34.0,53.0 27.0,41.0'], ['#7A5CFF', 'M49.0,46.5 Q40.6,39.2 44.1,25.7'],
+  ['#C46BD8', 'M55.8,45.2 Q55.0,34.0 67.0,27.0'], ['#F0708A', 'M61.5,49.0 Q68.8,40.6 82.3,44.1']]
+const FluxMusicIcon = () => <svg viewBox="18 18 72 72" width="20" height="20" fill="none" strokeWidth="5" strokeLinecap="round">{FLUX_ARCS.map(([c, d], i) => <path key={i} d={d} stroke={c} />)}</svg>
+const MIcon = () => <svg viewBox="0 0 24 24" width="18" height="18"><path d="M3,20V4h4.2L12,11.2L16.8,4H21v16h-4.2V10.8L12,17.6L7.2,10.8V20Z" fill="currentColor" /></svg>
+function GpButton({ on, title, onClick, disabled, children, wide }) {
+  return <button title={title} disabled={disabled} onClick={onClick}
+    className={`flex h-10 ${wide ? 'px-2.5' : 'w-10'} shrink-0 items-center justify-center rounded-xl text-[11px] font-bold leading-[1.05] transition hover:brightness-125 disabled:opacity-35`}
+    style={{ background: 'transparent', boxShadow: `inset 0 0 0 ${on ? 2.5 : 1.5}px var(--color-accent)`, color: on ? 'var(--color-accent)' : '#e8e8ea' }}>{children}</button>
+}
+function PlayerRow({ d, send }) {
+  const [drawer, setDrawer] = useState(false)
+  const playing = d.state === 'playing', pm = d.projectm || null
+  const follow = pm ? !!pm.follow : !!d.follow, locked = !!pm?.locked
+  const app = d.appLabel || d.app
+  return (
+    <div className={`flex shrink-0 flex-col gap-2 rounded-2xl p-3 ${d.online ? '' : 'opacity-45'}`} style={lit(playing)}>
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate text-sm font-bold">{d.name}{d.online && app ? ` - ${app}` : ''}</span>
+        {!d.online ? <span className="text-xs text-muted">{t('No connection')}</span>
+          : d.state && d.state !== 'none' && <button onClick={() => send({ type: 'key', key: 'play_pause' })} className="rounded-full p-1 text-accent hover:brightness-125">
+            {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>}
+      </div>
+      {d.online && <div className="truncate text-xs text-[#c9cbd3]">{d.title ? `${d.title}${d.artist ? ` · ${d.artist}` : ''}` : t('Nothing playing')}</div>}
+      {d.online && <div className="flex flex-wrap items-center gap-1.5">
+        <GpButton wide on={follow} title={t('Follow')} onClick={() => send({ type: 'vis', vis: follow ? 'follow off' : 'follow on' })}><Link2 size={14} className="mr-1" />{t('Follow')}</GpButton>
+        <GpButton title={t('Open Flux Music')} disabled={d.apps && !d.apps.flux_music} onClick={() => send({ type: 'launch', app: 'flux_music' })}><FluxMusicIcon /></GpButton>
+        <GpButton on={!!pm} title={t('Open projectM')} disabled={d.apps && !d.apps.projectm} onClick={() => send({ type: 'launch', app: 'projectm' })}><MIcon /></GpButton>
+        <GpButton wide title="Vis <<" disabled={!pm} onClick={() => send({ type: 'vis', vis: 'prev' })}><span className="text-center">Vis<br />{'<<'}</span></GpButton>
+        <GpButton wide title="Vis >>" disabled={!pm} onClick={() => send({ type: 'vis', vis: 'next' })}><span className="text-center">Vis<br />{'>>'}</span></GpButton>
+        <GpButton on={locked} title={t('Lock the visual')} disabled={!pm} onClick={() => send({ type: 'vis', vis: locked ? 'lock off' : 'lock on' })}><Lock size={15} /></GpButton>
+        <GpButton on={drawer} title={t('Playback controls')} onClick={() => setDrawer(!drawer)}><ChevronDown size={16} className={drawer ? 'rotate-180' : ''} /></GpButton>
+      </div>}
+      {d.online && drawer && <div className="flex items-center justify-center gap-2">
+        <GpButton onClick={() => send({ type: 'key', key: 'previous' })}><SkipBack size={16} /></GpButton>
+        <GpButton onClick={() => send({ type: 'key', key: 'play_pause' })}>{playing ? <Pause size={16} /> : <Play size={16} />}</GpButton>
+        <GpButton onClick={() => send({ type: 'key', key: 'next' })}><SkipForward size={16} /></GpButton>
+      </div>}
+    </div>
+  )
+}
+function PlayerPanel({ server, close, flash }) {
+  const [rows, setRows] = useState(null)
+  const poke = useRef(() => {})
+  useEffect(() => {
+    let live = true, timer
+    const read = () => { clearTimeout(timer); ha('gpNow').then((r) => { if (!live) return; if (r.value) setRows(r.value); timer = setTimeout(read, 2500) }) }
+    poke.current = read; read()
+    return () => { live = false; clearTimeout(timer) }
+  }, [])
+  const send = (d) => (c) => ha('gpCmd', d.host, c).then((r) => { if (r.error) flash(`${d.name}: ${t(r.error)}`); setTimeout(() => poke.current(), 400) })
+  return (
+    <SideBar title={t(server.name)} count={rows ? `${rows.filter((d) => d.state === 'playing').length} ${t('playing')}` : null} close={close} wide>
+      {!rows && <p className="text-sm text-muted">…</p>}
+      {rows?.map((d) => <PlayerRow key={d.host || 'self'} d={d} send={send(d)} />)}
+    </SideBar>
+  )
+}
+
 function ServerTile({ server, open }) {
   const pcOff = useStationOff() && stationOnly(server)
   const [n, setN] = useState(null)
@@ -530,6 +592,10 @@ function ServerTile({ server, open }) {
         if (r.value) setInfo({ text: `${count(r.value)} ${t('notes')}`, on: true })
       })
       return
+    }
+    if (server.kind === 'globalplayer') {
+      const read = () => ha('gpNow').then((r) => { if (r.value) { const c = r.value.filter((d) => d.state === 'playing').length; setInfo({ text: `${c} ${t('playing')}`, on: c > 0 }) } })
+      read(); const id = setInterval(read, 10000); return () => clearInterval(id)
     }
     if (server.kind) {
       const ids = server.kind === 'security' ? [server.alarm] : server.kind === 'lists' ? server.lists.map((l) => l.entity) : [server.list]
@@ -551,7 +617,7 @@ function ServerTile({ server, open }) {
       <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: lit ? 'color-mix(in srgb, var(--color-accent) 33%, transparent)' : 'rgba(255,255,255,.08)', color: lit ? '#fff' : '#8a8a8e' }}>
         <svg viewBox="0 0 24 24" width="18" height="18"><path d={server.icon} fill="currentColor" /></svg></span>
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-sm font-bold ${lit ? 'text-white' : 'text-[#9e9e9e]'}`}>{server.name}</span>
+        <span className={`block truncate text-sm font-bold ${lit ? 'text-white' : 'text-[#9e9e9e]'}`}>{server.kind === 'globalplayer' ? t(server.name) : server.name}</span>
         <span className="block text-xs" style={{ color: lit ? 'var(--color-accent)' : '#8a8a8e' }}>{pcOff ? t(OFF_TEXT) : info ? info.text : n == null ? '…' : `${n}/${server.apps.length} ${t(server.screens ? 'on' : server.readonly ? 'online' : 'running')}`}</span>
       </span>
       <ChevronRight size={16} className="text-muted" />
@@ -657,7 +723,7 @@ export default function Overlay() {
           </Sortable>}
           {/* the see-through slider, a tile like the ones above, always at the bottom of this column (the dashboard's
               bottom-right corner) */}
-          <div className="mt-auto flex flex-col gap-2 rounded-2xl px-3 py-2.5 shadow-xl transition-opacity"
+          <div className="mt-auto flex flex-col gap-1 rounded-2xl px-3 py-1.5 shadow-xl transition-opacity"
             style={{ opacity: fade, background: 'rgba(58,58,62,calc(.55 * var(--glass, 1)))', boxShadow: 'inset 0 0 0 2px var(--color-accent)' }}>
             <div className="flex items-center gap-3">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg text-white" style={{ background: 'color-mix(in srgb, var(--color-accent) calc(35% * var(--glass, 1) + 20%), transparent)' }}><Droplet size={18} /></span>
@@ -674,6 +740,7 @@ export default function Overlay() {
       {server && (server.kind === 'security' ? <SecurityPanel server={server} close={() => setServer(null)} />
         : server.kind === 'lists' ? <ListsPanel server={server} close={() => setServer(null)} flash={flash} />
         : server.kind === 'notes' ? <NotesPanel server={server} close={() => setServer(null)} />
+        : server.kind === 'globalplayer' ? <PlayerPanel server={server} close={() => setServer(null)} flash={flash} />
         : server.kind === 'notifications' ? <NotificationsPanel server={server} close={() => setServer(null)} flash={flash} />
         : server.screens ? <ScreensPanel server={server} close={() => setServer(null)} flash={flash} />
         : <ServerPanel server={server} close={() => setServer(null)} flash={flash} />)}
