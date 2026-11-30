@@ -57,30 +57,30 @@ function EntityTile({ t, s, flash, refresh }) {
   const missing = !s || s.state === 'unavailable'
   const call = (service, data) => ha('call', domain, service, { entity_id: t.entity, ...data })
     .then((r) => { if (r.error) flash(`${tr(t.name)}: ${r.error}`); refresh() })
-  const Icon = ICONS[t.icon] ?? (t.entity?.startsWith('button.') ? RotateCcw : null)
+  const Icon = ICONS[t.icon] ?? (/^(button|script)\./.test(t.entity) ? RotateCcw : null)
   // numbers: at most one decimal, no trailing .0
   const value = missing ? '' : isNaN(Number(s.state)) || s.state === '' ? s.state : String(Math.round(Number(s.state) * 10) / 10)
   let right = null, sub = missing ? tr('Unavailable') : value + (s.unit ? ` ${s.unit}` : '')
-  if (domain === 'switch' || domain === 'light') { right = <Switch on={s?.state === 'on'} disabled={missing} onClick={() => call('toggle')} />; sub = missing ? sub : tr(s.state === 'on' ? 'On' : 'Off') }
+  if (domain === 'switch' || domain === 'light' || domain === 'input_boolean') { right = <Switch on={s?.state === 'on'} disabled={missing} onClick={() => call('toggle')} />; sub = missing ? sub : tr(s.state === 'on' ? 'On' : 'Off') }
   if (domain === 'binary_sensor') { right = <Circle size={12} className={s?.state === 'on' ? 'fill-accent text-accent' : 'text-muted'} />; sub = tr(s?.state === 'on' ? 'Connected' : 'Disconnected') }
   if (domain === 'sensor' && s?.last_answer_by) sub = `${s.state} · ${s.last_answer_by}`
-  if (domain === 'button') {
-    sub = confirming ? tr('Press again to confirm') : `${tr('Last')}: ${ago(s?.state)}`
+  if (domain === 'button' || domain === 'script') { // a script (the IA tab's M5Stick) runs like a button press
+    sub = confirming ? tr('Press again to confirm') : domain === 'script' ? sub : `${tr('Last')}: ${ago(s?.state)}`
     right = <button className={`rounded-full px-3 py-1 text-xs font-semibold ${confirming ? 'bg-accent text-ink' : 'bg-[#3a3a3c]'}`}
-      onClick={() => { if (t.confirm && !confirming) { setConfirming(true); setTimeout(() => setConfirming(false), 4000); return } setConfirming(false); call('press') }}>
+      onClick={() => { if (t.confirm && !confirming) { setConfirming(true); setTimeout(() => setConfirming(false), 4000); return } setConfirming(false); call(domain === 'script' ? 'turn_on' : 'press') }}>
       {confirming ? tr('Confirm') : <Icon size={14} />}</button>
   }
   return (
     <div className={`${card} flex flex-col gap-2`}>
       <div className="flex items-center gap-3">
-        {Icon && domain !== 'button' && <Icon size={18} className="text-accent" />}
+        {Icon && domain !== 'button' && domain !== 'script' && <Icon size={18} className="text-accent" />}
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{words(tr(t.name))}</div>
           <div className="truncate text-xs text-muted">{sub}</div>
         </div>
         {right}
       </div>
-      {domain === 'select' && s?.options && (
+      {(domain === 'select' || domain === 'input_select') && s?.options && (
         <div className="flex flex-wrap gap-1">
           {s.options.map((o) => (
             <button key={o} onClick={() => call('select_option', { option: o })}
@@ -110,7 +110,16 @@ export default function HaTiles({ tab }) {
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-y-auto">
-      {house.tiles?.[tab]?.talk && <JarvisTalk key={`${tab}:${talkAs ?? ''}`} who={talkAs ?? (typeof house.tiles[tab].talk === 'string' ? house.tiles[tab].talk : undefined)} />}
+      {/* a tab shared by several assistants (the IA tab, 30/11): talk: [{ name, who? }] picks who the talk card speaks to */}
+      {Array.isArray(house.tiles?.[tab]?.talk) && <div className="flex shrink-0 gap-1.5">
+        {house.tiles[tab].talk.map((a) => {
+          const on = (talkAs ?? house.tiles[tab].talk[0].who) === a.who
+          return <button key={a.name} onClick={() => { window.talkAs = a.who; dispatchEvent(new Event('talk-as')) }}
+            className="rounded-lg px-3 py-1 text-xs font-bold transition hover:brightness-125"
+            style={{ boxShadow: `inset 0 0 0 ${on ? 2 : 1}px var(--color-accent)`, color: on ? 'var(--color-accent)' : '#e8e8ea' }}>{a.name}</button>
+        })}
+      </div>}
+      {house.tiles?.[tab]?.talk && <JarvisTalk key={`${tab}:${talkAs ?? ''}`} who={talkAs ?? (typeof house.tiles[tab].talk === 'string' ? house.tiles[tab].talk : Array.isArray(house.tiles[tab].talk) ? house.tiles[tab].talk[0].who : undefined)} />}
       {error && <p className="text-sm text-muted">Home Assistant: {error}</p>}
       {sections.map((sec) => (
         <div key={sec.section} className="flex shrink-0 flex-col gap-2">
