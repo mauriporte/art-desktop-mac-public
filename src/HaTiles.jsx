@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, RotateCcw, BatteryMedium, Circle } from 'lucide-react'
+import { Camera, RotateCcw, BatteryMedium, Circle, ChevronRight } from 'lucide-react'
 import JarvisTalk from './JarvisTalk.jsx'
 import Sortable from './Sortable.jsx'
 import { house } from './house.js'
@@ -7,7 +7,7 @@ import { t as tr, ago, words } from './i18n.js'
 
 const ha = (op, ...a) => window.art?.ha(op, ...a) ?? Promise.resolve({ error: 'Not running in the app' })
 
-// tile tabs come from house.json ("tiles": { <tab id>: { label, talk?, sections: [{ section, cols, tiles }] } }):
+// tile tabs come from house.json ("tiles": { <tab id>: { label, talk?, sections: [{ section, cols, tiles, fold?, sections? }] } }):
 // entity tiles (switch / select / sensor / binary_sensor / button) and camera tiles with an optional capture button.
 // Icon names in the file map to these icons.
 const ICONS = { battery: BatteryMedium, restart: RotateCcw }
@@ -92,6 +92,32 @@ function EntityTile({ t, s, flash, refresh }) {
   )
 }
 
+// a section may hold sub-sections; "fold": true = folded like HA's expander-cards (the IA tab, 01/12)
+function Section({ sec, tab, states, flash, refresh }) {
+  const body = <>
+    {sec.tiles.length > 0 && <Sortable name={`${tab}:${sec.section}`} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${sec.cols}, minmax(0, 1fr))` }}>
+      {sec.tiles.map((t) => t.camera
+        ? <CameraTile key={t.camera} t={t} states={states} flash={flash} />
+        : <EntityTile key={t.entity} t={t} s={states[t.entity]} flash={flash} refresh={refresh} />)}
+    </Sortable>}
+    {sec.sections?.map((s) => <Section key={s.section} sec={s} tab={tab} states={states} flash={flash} refresh={refresh} />)}
+  </>
+  if (sec.fold) return (
+    <details className="group shrink-0 rounded-2xl bg-card/40 open:pb-3">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-semibold hover:brightness-125 [&::-webkit-details-marker]:hidden">
+        <ChevronRight size={14} className="text-accent transition group-open:rotate-90" />{tr(sec.section)}
+      </summary>
+      <div className="flex flex-col gap-3 px-3">{body}</div>
+    </details>
+  )
+  return (
+    <div className="flex shrink-0 flex-col gap-2">
+      <div className="text-xs font-semibold uppercase tracking-wide text-muted">{tr(sec.section)}</div>
+      {body}
+    </div>
+  )
+}
+
 export { Switch }
 
 export default function HaTiles({ tab }) {
@@ -100,7 +126,8 @@ export default function HaTiles({ tab }) {
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
   const timer = useRef()
-  const ids = sections.flatMap((s) => s.tiles.flatMap((t) => [t.entity, t.capture].filter(Boolean)))
+  const all = (ss) => ss.flatMap((s) => [s, ...all(s.sections ?? [])])
+  const ids = all(sections).flatMap((s) => s.tiles.flatMap((t) => [t.entity, t.capture].filter(Boolean)))
   const refresh = () => ha('states', ids).then((r) => { if (r.error) setError(r.error); else { setStates(r.value); setError('') } })
   useEffect(() => { refresh(); const id = setInterval(refresh, 3000); return () => clearInterval(id) }, [tab])
   // a dashboard tile's assistant borrowing this talk card (Notch.jsx)
@@ -121,16 +148,7 @@ export default function HaTiles({ tab }) {
       </div>}
       {house.tiles?.[tab]?.talk && <JarvisTalk key={`${tab}:${talkAs ?? ''}`} who={talkAs ?? (typeof house.tiles[tab].talk === 'string' ? house.tiles[tab].talk : Array.isArray(house.tiles[tab].talk) ? house.tiles[tab].talk[0].who : undefined)} />}
       {error && <p className="text-sm text-muted">Home Assistant: {error}</p>}
-      {sections.map((sec) => (
-        <div key={sec.section} className="flex shrink-0 flex-col gap-2">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted">{tr(sec.section)}</div>
-          <Sortable name={`${tab}:${sec.section}`} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${sec.cols}, minmax(0, 1fr))` }}>
-            {sec.tiles.map((t) => t.camera
-              ? <CameraTile key={t.camera} t={t} states={states} flash={flash} />
-              : <EntityTile key={t.entity} t={t} s={states[t.entity]} flash={flash} refresh={refresh} />)}
-          </Sortable>
-        </div>
-      ))}
+      {sections.map((sec) => <Section key={sec.section} sec={sec} tab={tab} states={states} flash={flash} refresh={refresh} />)}
       <div className="h-4 shrink-0 text-center text-xs text-muted">{msg}</div>
     </div>
   )
