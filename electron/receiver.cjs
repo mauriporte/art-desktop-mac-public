@@ -30,6 +30,9 @@ const launchSpec = (id, h = require('./house.cjs')()) => {
   const args = Array.isArray(l?.args) ? l.args.map(String) : []
   return l?.exe && [l.exe, ...args.filter((a) => a.startsWith('/'))].every((f) => require('fs').existsSync(f)) ? { exe: l.exe, args } : null
 }
+// one of them at a time on the screen, like JLDW's flux_agent: opening one first closes the other
+// (Flux Music = the screensaver, so ScreenSaverEngine; projectM = its binary)
+const CLOSES = { projectm: ['-f', 'ScreenSaverEngine'], flux_music: ['-f', 'projectM.app/Contents/MacOS/projectm-music'] }
 const installed = () => Object.fromEntries(Object.keys(APPS).map((id) => [id, !!launchSpec(id)]))
 // "follow the phone" survives projectM being closed: the Mac projectM keeps it in
 // ~/Library/Application Support/projectM/follow.txt ("1"/"0") and reads it at start; while it's closed, the follow words
@@ -114,6 +117,7 @@ function setup({ winCmd }) {
       if (!Object.hasOwn(APPS, j.app)) return [400, { error: 'unknown app' }]
       const l = launchSpec(j.app)
       if (!l) return [404, { error: 'not installed here' }]
+      require('child_process').spawnSync('pkill', CLOSES[j.app]) // nothing running = exit 1, fine
       try { require('child_process').spawn(l.exe, l.args, { detached: true, stdio: 'ignore' }).unref(); return [200, { ok: true }] }
       catch (e) { return [500, { error: e.message }] }
     }
@@ -196,6 +200,7 @@ if (process.argv.includes('--selftest')) {
     if (process.argv.includes('--live')) console.log('live projectM:', JSON.stringify(await visStatus()))
     const h = { launch: { 'Flux Music': { exe: process.execPath, args: ['x', process.execPath] }, projectM: { exe: process.execPath, args: ['/no/such/file'] } } }
     console.assert(launchSpec('flux_music', h)?.exe === process.execPath, 'installed')
+    console.assert(Object.keys(CLOSES).sort().join() === Object.keys(APPS).sort().join() && CLOSES.projectm[1] === 'ScreenSaverEngine', 'each app closes the other')
     console.assert(launchSpec('projectm', h) === null && launchSpec('projectm', {}) === null && launchSpec('toString', h) === null, 'not installed')
     const ff = path.join(os.tmpdir(), `art-follow-${process.pid}`, 'follow.txt')
     console.assert(followWrite('follow on', ff) === true && followRead(ff) === true, 'follow on sets')
