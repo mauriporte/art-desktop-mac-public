@@ -44,9 +44,10 @@ async function start(hideNotch, how = 'grab') {
 // the editor: the cut picture with its tools, sized to the picture (at most most of the screen), on that screen
 function openEditor(img, display) {
   const wa = display.workArea, s = img.getSize()
-  const w = Math.min(Math.max(s.width + 40, 640), wa.width - 80), h = Math.min(s.height + 120, wa.height - 80)
+  // the toolbar wraps, so a tiny grab still shows every button (Close too); the minimum keeps a narrowed window usable
+  const w = Math.min(Math.max(s.width + 40, 640), wa.width - 80), h = Math.min(Math.max(s.height + 120, 300), wa.height - 80)
   const win = new BrowserWindow({ x: Math.round(wa.x + (wa.width - w) / 2), y: Math.round(wa.y + (wa.height - h) / 2), width: w, height: h,
-    frame: false, backgroundColor: '#050505', show: false, title: 'A.R.T. Grab', webPreferences: { preload: path.join(__dirname, 'preload.cjs') } })
+    minWidth: 360, minHeight: 300, frame: false, backgroundColor: '#050505', show: false, title: 'A.R.T. Grab', webPreferences: { preload: path.join(__dirname, 'preload.cjs') } })
   win.grab = { image: img.toDataURL() }
   page(win, 'grab-edit')
   win.once('ready-to-show', () => { win.show(); win.focus() })
@@ -89,7 +90,7 @@ Question: ${question}`
 // Circle to Ask: the circled part and a question for the local Ollama vision model; the answer streams in
 function openAsk(img, display) {
   const wa = display.workArea, w = 460, h = 560
-  const win = new BrowserWindow({ x: wa.x + wa.width - w - 40, y: wa.y + 40, width: w, height: h, frame: false, alwaysOnTop: true,
+  const win = new BrowserWindow({ x: wa.x + wa.width - w - 40, y: wa.y + 40, width: w, height: h, minWidth: 320, minHeight: 360, frame: false, alwaysOnTop: true,
     backgroundColor: '#050505', show: false, title: 'A.R.T. Ask', webPreferences: { preload: path.join(__dirname, 'preload.cjs') } })
   win.grab = { image: img.toDataURL() }
   page(win, 'grab-ask')
@@ -101,6 +102,7 @@ function pin(dataUrl, near) {
   const d = screen.getDisplayNearestPoint(near ?? screen.getCursorScreenPoint()).workArea
   const k = Math.min(1, (d.width * 0.5) / s.width, (d.height * 0.5) / s.height)
   const win = new BrowserWindow({ width: Math.round(s.width * k), height: Math.round(s.height * k), x: d.x + 40, y: d.y + 40, frame: false,
+    minWidth: 32, minHeight: 32, // room for its Close; macOS otherwise lets a pin shrink to a dot
     alwaysOnTop: true, skipTaskbar: true, resizable: true, maximizable: false, hasShadow: true, backgroundColor: '#050505', webPreferences: { preload: path.join(__dirname, 'preload.cjs') } })
   win.setAspectRatio(s.width / s.height)
   win.grab = { image: dataUrl }
@@ -171,4 +173,4 @@ function setup({ loadPage, hideNotch, windowRects }) {
   ipcMain.on('grab:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close())
 }
 
-module.exports = { setup, closeOverlays }
+module.exports = { setup, closeOverlays, openEditor, openAsk, pin } // the three windows are exported for electron/grab-check.cjs

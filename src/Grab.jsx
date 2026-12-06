@@ -101,7 +101,7 @@ export function GrabAsk() {
   if (!g) return null
   return (
     <div className="flex h-screen flex-col gap-3 bg-ink p-3 text-white">
-      <div className="flex items-center gap-2 [-webkit-app-region:drag]">
+      <div className="flex flex-wrap items-center gap-2 [-webkit-app-region:drag]">
         <Sparkles size={16} className="text-accent" /><span className="font-semibold">{t('Circle to Ask')}</span>
         <div className="ml-auto flex overflow-hidden rounded-full ring-1 ring-white/10 [-webkit-app-region:no-drag]">
           {MODELS.map(([id, label]) => <button key={id} onClick={() => { setModel(id); save('askModel', id) }}
@@ -178,10 +178,10 @@ export function GrabEdit() {
   const btn = (on) => `flex items-center gap-1.5 rounded-full px-3 py-1 text-sm [-webkit-app-region:no-drag] ${on ? 'bg-accent font-semibold text-ink' : 'bg-card text-[#d8d8d8] hover:text-accent'}`
   return (
     <div className="flex h-screen flex-col bg-ink text-white">
-      <div className="flex shrink-0 items-center gap-1.5 p-2 [-webkit-app-region:drag]">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 p-2 [-webkit-app-region:drag]">
         {TOOLS.map(([id, Icon, label]) => <button key={id} title={t(label)} className={btn(tool === id)} onClick={() => setTool(id)}><Icon size={15} />{t(label)}</button>)}
         <button title={t('Undo')} className={btn(false)} onClick={() => setShapes(shapes.slice(0, -1))} disabled={!shapes.length}><Undo2 size={15} /></button>
-        <span className="ml-auto text-xs text-muted">{msg}</span>
+        <span className="ml-auto min-w-0 truncate text-xs text-muted">{msg}</span>
         <button className={btn(false)} onClick={copy}><Copy size={15} />{t('Copy')}</button>
         <button className={btn(false)} onClick={saveIt}><Save size={15} />{t('Save')}</button>
         <button className={btn(false)} onClick={() => window.art.grab.pin(url())}><Pin size={15} />{t('Pin')}</button>
